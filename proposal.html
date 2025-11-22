@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transformer Based Model For Facial Emotions Recognition</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- MathJax for beautiful equations -->
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    
+    <style>
+        /* 1. CORE SETUP */
+        * { box-sizing: border-box; }
+        
+        body {
+            background-color: #0b1121; /* Deepest Blue/Black */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 60px;
+            margin: 0;
+            padding: 60px 0;
+            font-family: 'Outfit', sans-serif;
+            color: #e2e8f0;
+        }
+
+        /* SLIDE CONTAINER */
+        .slide-container {
+            background: #151e32;
+            border-radius: 16px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+            width: 1280px;
+            height: 720px;
+            position: relative;
+            overflow: hidden;
+            padding: 60px;
+            border: 1px solid #334155;
+            display: flex;
+            flex-direction: column;
+            page-break-after: always;
+        }
+
+        /* ABSTRACT BACKGROUND ELEMENTS */
+        .slide-container::before {
+            content: '';
+            position: absolute;
+            top: -200px;
+            right: -100px;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(56, 189, 248, 0.05) 0%, transparent 70%);
+            border-radius: 50%;
+            z-index: 0;
+        }
+        
+        .slide-container::after {
+            content: '';
+            position: absolute;
+            bottom: -200px;
+            left: -100px;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(139, 92, 246, 0.05) 0%, transparent 70%);
+            border-radius: 50%;
+            z-index: 0;
+        }
+
+        /* CONTENT WRAPPER */
+        .content-layer {
+            position: relative;
+            z-index: 10;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 2. TYPOGRAPHY */
+        h1 {
+            font-size: 56px;
+            font-weight: 700;
+            line-height: 1.1;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        h2.slide-title {
+            font-size: 38px;
+            color: #f1f5f9;
+            margin: 0 0 30px 0;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        h2 span.page-num {
+            font-size: 18px;
+            color: #64748b;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        h3 {
+            font-size: 26px;
+            color: #38bdf8; /* Sky Blue */
+            margin: 0 0 15px 0;
+            font-weight: 600;
+        }
+        
+        h4 {
+            font-size: 22px;
+            color: #a5b4fc; /* Indigo */
+            margin: 20px 0 10px 0;
+        }
+
+        p, li {
+            font-size: 20px;
+            line-height: 1.6;
+            color: #cbd5e1;
+            margin-bottom: 14px;
+        }
+        
+        strong { color: #fff; font-weight: 700; }
+
+        /* 3. LAYOUT UTILITIES */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 50px;
+            height: 100%;
+            align-items: center;
+        }
+        
+        .grid-2-uneven {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr;
+            gap: 40px;
+            height: 100%;
+            align-items: flex-start;
+        }
+        
+        .grid-3 {
+             display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 30px;
+        }
+
+        .flex-col-center {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            height: 100%;
+        }
+
+        /* 4. COMPONENTS */
+        
+        /* Cards */
+        .card {
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid #475569;
+            border-radius: 12px;
+            padding: 30px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Visual Containers (SVG) */
+        .visual-box {
+            background: #0f172a;
+            border-radius: 12px;
+            border: 1px solid #334155;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            max-height: 450px;
+            position: relative;
+            padding: 20px;
+        }
+        
+        svg {
+            width: 100%;
+            height: 100%;
+        }
+        
+        /* Table of Contents */
+        .toc-list {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        .toc-item {
+            background: linear-gradient(90deg, rgba(56, 189, 248, 0.1) 0%, transparent 100%);
+            border-left: 4px solid #38bdf8;
+            padding: 20px;
+            border-radius: 0 8px 8px 0;
+            font-size: 20px;
+            font-weight: 500;
+        }
+
+        /* Tables */
+        .styled-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 16px;
+            background: #0f172a;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        .styled-table th {
+            background: #1e3a8a;
+            color: #fff;
+            padding: 16px;
+            text-align: left;
+            font-weight: 600;
+            border-bottom: 2px solid #3b82f6;
+        }
+
+        .styled-table td {
+            padding: 14px;
+            border-bottom: 1px solid #334155;
+            vertical-align: top;
+        }
+        
+        .styled-table tr:last-child td { border-bottom: none; }
+        .styled-table tr:nth-child(even) { background: #162035; }
+
+        /* Formulas */
+        .formula-box {
+            font-family: 'Times New Roman', serif;
+            text-align: center;
+            background: #0f172a;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+            margin: 15px 0;
+            font-size: 1.2em;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Slide 1: Title Slide -->
+<div class="slide-container" id="slide1">
+    <div class="content-layer flex-col-center" style="align-items: center; text-align: center;">
+        <div style="background: rgba(56, 189, 248, 0.1); padding: 12px 24px; border-radius: 50px; color: #38bdf8; font-weight: 600; margin-bottom: 30px; font-size: 16px; letter-spacing: 1.5px; text-transform: uppercase;">
+            Master's Thesis Proposal
+        </div>
+        <h1>Transformer Based Model For<br>Facial Emotions Recognition</h1>
+        <p style="font-size: 28px; color: #94a3b8; margin-top: 10px; max-width: 900px;">
+            Investigating the Hybrid Vision-Mamba (H-ViM) Architecture
+        </p>
+        
+        <div style="margin-top: 80px; display: grid; gap: 15px; border-top: 1px solid #334155; padding-top: 40px; width: 70%;">
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #334155; padding-bottom: 10px;">
+                <span style="color: #64748b;">Candidate</span>
+                <strong>Mahmoud Gamal Ahmed Mostafa</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #334155; padding-bottom: 10px;">
+                <span style="color: #64748b;">Supervisor</span>
+                <strong>Associate Prof. Mohamed Mostafa Fouad</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+                <span style="color: #64748b;">Institution</span>
+                <strong>AASTMT - Smart Village</strong>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 2: Table of Contents -->
+<div class="slide-container" id="slide2">
+    <div class="content-layer">
+        <h2 class="slide-title">Presentation Outline <span class="page-num">02</span></h2>
+        <div class="grid-2">
+            <div class="toc-list" style="grid-column: span 2;">
+                <div class="toc-item">1. Introduction & Motivation</div>
+                <div class="toc-item">2. Problem Statement & Objectives</div>
+                <div class="toc-item">3. Background (CNN, ViT, SSM)</div>
+                <div class="toc-item">4. Literature Review (Analysis)</div>
+                <div class="toc-item">5. Research Gaps</div>
+                <div class="toc-item">6. Proposed Methodology (H-ViM)</div>
+                <div class="toc-item">7. Experimental Design</div>
+                <div class="toc-item">8. Conclusion & Timeline</div>
+            </div>
+            <div style="grid-column: span 2; margin-top: 60px; text-align: center; background: rgba(30,41,59,0.5); padding: 20px; border-radius: 8px;">
+                <p style="margin:0; color: #94a3b8;"><i class="fa-solid fa-circle-info"></i> This presentation outlines the comparative study of <strong>DenseNet</strong>, <strong>Swin Transformer</strong>, and <strong>Vision-Mamba</strong>.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 3: Introduction -->
+<div class="slide-container" id="slide3">
+    <div class="content-layer">
+        <h2 class="slide-title">Introduction <span class="page-num">03</span></h2>
+        <div class="grid-2">
+            <div>
+                <h3>Facial Expression Recognition (FER)</h3>
+                <p>FER is a core component of <strong>Affective Computing</strong>, allowing systems to interpret human emotional states from visual cues.</p>
+                
+                <h4>Impact Areas:</h4>
+                <ul style="list-style: none; padding: 0;">
+                    <li style="margin-bottom: 20px;"><i class="fa-solid fa-heart-pulse" style="color: #f43f5e; width: 30px;"></i> <strong>Healthcare:</strong> Mental health diagnostics and pain monitoring.</li>
+                    <li style="margin-bottom: 20px;"><i class="fa-solid fa-car-on" style="color: #f59e0b; width: 30px;"></i> <strong>Automotive:</strong> Driver drowsiness and distraction detection.</li>
+                    <li style="margin-bottom: 20px;"><i class="fa-solid fa-people-arrows" style="color: #38bdf8; width: 30px;"></i> <strong>HCI:</strong> Empathetic robots and adaptive learning systems.</li>
+                </ul>
+            </div>
+            <div class="visual-box">
+                <!-- SVG for FER Concept -->
+                <svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="50" y="50" width="100" height="120" rx="10" fill="#334155" stroke="#38bdf8" stroke-width="2"/>
+                    <circle cx="85" cy="90" r="5" fill="#cbd5e1"/>
+                    <circle cx="115" cy="90" r="5" fill="#cbd5e1"/>
+                    <path d="M 80 120 Q 100 140 120 120" stroke="#cbd5e1" stroke-width="3" fill="none"/>
+                    
+                    <path d="M 160 110 L 240 110" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+                    
+                    <rect x="250" y="80" width="120" height="60" rx="5" fill="#1e293b" stroke="#a855f7" stroke-width="2"/>
+                    <text x="310" y="115" text-anchor="middle" fill="#e2e8f0" font-family="sans-serif" font-size="14">FER Model</text>
+                    
+                    <text x="310" y="180" text-anchor="middle" fill="#38bdf8" font-family="sans-serif" font-size="18" font-weight="bold">"Happy"</text>
+                    <defs>
+                        <marker id="arrow" markerWidth="10" markerHeight="10" refX="0" refY="3" orient="auto" markerUnits="strokeWidth">
+                          <path d="M0,0 L0,6 L9,3 z" fill="#64748b" />
+                        </marker>
+                    </defs>
+                </svg>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 4: Motivation -->
+<div class="slide-container" id="slide4">
+    <div class="content-layer">
+        <h2 class="slide-title">Motivation: The Trade-off <span class="page-num">04</span></h2>
+        <div class="grid-2">
+            <div class="card">
+                <div style="color: #ef4444; font-size: 40px; margin-bottom: 20px;"><i class="fa-solid fa-scale-unbalanced"></i></div>
+                <h3>The Deployment Bottleneck</h3>
+                <p>Modern FER faces a dilemma between <strong>Accuracy</strong> and <strong>Speed</strong>.</p>
+                <ul>
+                    <li><strong>ViTs (Swin):</strong> Superior accuracy via global context, but computationally heavy ($O(N^2)$).</li>
+                    <li><strong>CNNs (DenseNet):</strong> Efficient ($O(N)$), but struggle with long-range spatial dependencies.</li>
+                </ul>
+            </div>
+            <div class="card" style="border-color: #22c55e;">
+                <div style="color: #22c55e; font-size: 40px; margin-bottom: 20px;"><i class="fa-solid fa-rocket"></i></div>
+                <h3>The Research Drive</h3>
+                <p>To identify an architecture that bridges this gap.</p>
+                <p>We investigate <strong>Vision-Mamba (ViM)</strong> as the potential solution: achieving <strong>Transformer-level accuracy</strong> with <strong>CNN-level efficiency</strong>.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 5: Problem Statement -->
+<div class="slide-container" id="slide5">
+    <div class="content-layer">
+        <h2 class="slide-title">Problem Statement & Objectives <span class="page-num">05</span></h2>
+        
+        <div style="background: rgba(30, 41, 59, 0.7); border-left: 6px solid #f43f5e; padding: 30px; margin-bottom: 40px; border-radius: 0 12px 12px 0;">
+            <h3 style="color: #f43f5e; margin-top: 0;">Problem Statement</h3>
+            <p style="font-size: 22px; line-height: 1.5; margin-bottom: 0;">
+                State-of-the-art FER relies on $O(N^2)$ Transformers, limiting practical deployment. Can the linear-complexity <strong>Vision-Mamba (ViM)</strong>, specifically modified as <strong>H-ViM</strong>, replace Transformers without sacrificing accuracy?
+            </p>
+        </div>
+
+        <div class="grid-2">
+            <div>
+                <h3><i class="fa-solid fa-bullseye"></i> Research Objectives</h3>
+                <ol>
+                    <li><strong>Benchmark CNN:</strong> Implement DenseNet-121 on FER-2013.</li>
+                    <li><strong>Benchmark ViT:</strong> Implement Hierarchical Swin Transformer.</li>
+                    <li><strong>Develop H-ViM:</strong> Design the Hybrid Vision-Mamba with Convolutional Stem.</li>
+                    <li><strong>Compare:</strong> Evaluate using Effectiveness vs. Efficiency metrics.</li>
+                </ol>
+            </div>
+            <div class="visual-box">
+                <!-- SVG Goal -->
+                <svg viewBox="0 0 400 150" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="20" y="40" width="100" height="60" rx="5" fill="#1e293b" stroke="#38bdf8"/>
+                    <text x="70" y="75" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="12">CNN Speed</text>
+                    
+                    <text x="150" y="75" text-anchor="middle" fill="#a855f7" font-family="sans-serif" font-size="24">+</text>
+                    
+                    <rect x="180" y="40" width="100" height="60" rx="5" fill="#1e293b" stroke="#a855f7"/>
+                    <text x="230" y="75" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="12">ViT Accuracy</text>
+                    
+                    <text x="310" y="75" text-anchor="middle" fill="#22c55e" font-family="sans-serif" font-size="24">=</text>
+                    
+                    <rect x="330" y="30" width="60" height="80" rx="5" fill="#22c55e" opacity="0.8"/>
+                    <text x="360" y="75" text-anchor="middle" fill="#fff" font-family="sans-serif" font-weight="bold" font-size="14">H-ViM</text>
+                </svg>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 6: Background - CNNs -->
+<div class="slide-container" id="slide6">
+    <div class="content-layer">
+        <h2 class="slide-title">Background: Convolutional Neural Networks <span class="page-num">06</span></h2>
+        <div class="grid-2">
+            <div class="flex-col-center">
+                <h3>CNNs & DenseNet</h3>
+                <p>CNNs build hierarchies of features using the <strong>Convolution Operation</strong>. DenseNet enhances this by connecting every layer to every other layer (Feature Reuse).</p>
+                
+                <div class="formula-box">
+                    $$O(i,j) = (I * W)(i,j) = \sum_{m}\sum_{n}I(i+m,j+n)W(m,n)$$
+                </div>
+
+                <h4>Characteristics:</h4>
+                <ul style="font-size: 18px;">
+                    <li><strong style="color:#22c55e">(+) Inductive Bias:</strong> Translation equivariance & locality.</li>
+                    <li><strong style="color:#22c55e">(+) Efficiency:</strong> Linear complexity with image size.</li>
+                    <li><strong style="color:#ef4444">(-) Local Focus:</strong> Small receptive fields miss global context.</li>
+                </ul>
+            </div>
+            <div class="visual-box">
+                <!-- SVG for Convolution -->
+                <svg viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="30" y="30" width="100" height="100" fill="#1e293b" stroke="#cbd5e1"/>
+                    <rect x="30" y="30" width="33" height="33" fill="#38bdf8" opacity="0.5"/>
+                    
+                    <line x1="63" y1="63" x2="180" y2="80" stroke="#a855f7" stroke-dasharray="4"/>
+                    
+                    <rect x="180" y="60" width="80" height="80" fill="#1e293b" stroke="#cbd5e1"/>
+                    <rect x="180" y="60" width="26" height="26" fill="#22c55e"/>
+                    
+                    <text x="80" y="150" fill="#cbd5e1" font-size="12">Input</text>
+                    <text x="220" y="160" fill="#cbd5e1" font-size="12">Feature Map</text>
+                </svg>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 7: Background - ViTs -->
+<div class="slide-container" id="slide7">
+    <div class="content-layer">
+        <h2 class="slide-title">Background: Vision Transformers (ViT) <span class="page-num">07</span></h2>
+        <div class="grid-2">
+             <div class="visual-box">
+                <!-- SVG for ViT -->
+                <svg viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Image Patches -->
+                    <rect x="20" y="20" width="80" height="80" fill="none" stroke="#cbd5e1"/>
+                    <line x1="46" y1="20" x2="46" y2="100" stroke="#cbd5e1"/>
+                    <line x1="73" y1="20" x2="73" y2="100" stroke="#cbd5e1"/>
+                    <line x1="20" y1="46" x2="100" y2="46" stroke="#cbd5e1"/>
+                    <line x1="20" y1="73" x2="100" y2="73" stroke="#cbd5e1"/>
+                    
+                    <!-- Patches Flattened -->
+                    <rect x="130" y="30" width="15" height="15" fill="#38bdf8"/>
+                    <rect x="130" y="50" width="15" height="15" fill="#38bdf8"/>
+                    <rect x="130" y="70" width="15" height="15" fill="#38bdf8"/>
+                    
+                    <!-- Transformer Encoder -->
+                    <rect x="180" y="20" width="100" height="120" rx="5" fill="#1e293b" stroke="#a855f7"/>
+                    <text x="230" y="40" text-anchor="middle" fill="#a855f7" font-size="10">Transformer Encoder</text>
+                    <rect x="190" y="50" width="80" height="30" fill="#334155"/>
+                    <text x="230" y="70" text-anchor="middle" fill="#fff" font-size="10">Self-Attention</text>
+                    
+                    <path d="M 100 60 L 130 60" stroke="#cbd5e1" marker-end="url(#arrow)"/>
+                    <path d="M 145 60 L 180 60" stroke="#cbd5e1" marker-end="url(#arrow)"/>
+                </svg>
+            </div>
+            <div class="flex-col-center">
+                <h3>ViT & Swin Transformer</h3>
+                <p>ViTs split images into patches and use <strong>Self-Attention</strong> to model relationships between <em>every</em> patch pair.</p>
+                
+                <div class="formula-box">
+                   $$ \text{Attention}(Q,K,V) = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V $$
+                </div>
+
+                <h4>Characteristics:</h4>
+                <ul style="font-size: 18px;">
+                    <li><strong style="color:#22c55e">(+) Global Context:</strong> Captures long-range dependencies.</li>
+                    <li><strong style="color:#ef4444">(-) Quadratic Cost:</strong> Complexity is $O(N^2)$ where $N$ is patches.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 8: Background - Mamba -->
+<div class="slide-container" id="slide8">
+    <div class="content-layer">
+        <h2 class="slide-title">Background: State Space Models (ViM) <span class="page-num">08</span></h2>
+        <div class="grid-2">
+            <div class="flex-col-center">
+                <h3>Mamba & Vision-Mamba</h3>
+                <p>SSMs map inputs to outputs via a latent state $h(t)$. <strong>Mamba</strong> makes the state matrices ($B, C$) input-dependent ("Selective").</p>
+                
+                <div class="formula-box">
+                   $$ h'(t) = A h(t) + B u(t) $$
+                   $$ y(t) = C h(t) + D u(t) $$
+                </div>
+
+                <h4>Characteristics:</h4>
+                <ul style="font-size: 18px;">
+                    <li><strong style="color:#22c55e">(+) Linear Complexity:</strong> $O(N)$ scaling (like RNNs).</li>
+                    <li><strong style="color:#22c55e">(+) Global Context:</strong> Captures dependencies like ViTs.</li>
+                    <li><strong style="color:#38bdf8">Mechanism:</strong> Bidirectional scanning for images.</li>
+                </ul>
+            </div>
+            <div class="visual-box">
+                <!-- SVG for Mamba Block -->
+                <svg viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg">
+                    <text x="20" y="100" fill="#cbd5e1" font-size="14">Input u(t)</text>
+                    <line x1="80" y1="95" x2="120" y2="95" stroke="#cbd5e1" stroke-width="2" marker-end="url(#arrow)"/>
+                    
+                    <rect x="120" y="50" width="100" height="90" rx="5" fill="#1e293b" stroke="#22c55e" stroke-width="2"/>
+                    <text x="170" y="80" text-anchor="middle" fill="#22c55e" font-weight="bold">SSM</text>
+                    <text x="170" y="100" text-anchor="middle" fill="#cbd5e1" font-size="10">Selective State</text>
+                    <text x="170" y="120" text-anchor="middle" fill="#cbd5e1" font-size="10">A, B, C</text>
+                    
+                    <line x1="220" y1="95" x2="260" y2="95" stroke="#cbd5e1" stroke-width="2" marker-end="url(#arrow)"/>
+                    <text x="265" y="100" fill="#cbd5e1" font-size="14">Output</text>
+                </svg>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 9: Literature Review 1 -->
+<div class="slide-container" id="slide9">
+    <div class="content-layer">
+        <h2 class="slide-title">Literature Review: CNN & ViT Evolution <span class="page-num">09</span></h2>
+        <p style="margin-bottom: 20px;">Tracing the architectural shift from local to global modeling.</p>
+        <table class="styled-table">
+            <thead>
+                <tr>
+                    <th width="15%">Ref</th>
+                    <th width="20%">Model</th>
+                    <th width="35%">Key Contribution</th>
+                    <th width="30%">Relevance to Thesis</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>[6] 2016</td>
+                    <td><strong>ResNet</strong><br>He et al.</td>
+                    <td>Residual connections to train deep networks.</td>
+                    <td><strong>Foundation:</strong> Design philosophy of deep models.</td>
+                </tr>
+                <tr>
+                    <td>[5] 2017</td>
+                    <td><strong>DenseNet</strong><br>Huang et al.</td>
+                    <td>Dense connectivity for parameter efficiency.</td>
+                    <td><strong>CNN Baseline:</strong> Our efficiency benchmark.</td>
+                </tr>
+                <tr>
+                    <td>[3] 2020</td>
+                    <td><strong>ViT</strong><br>Dosovitskiy</td>
+                    <td>Pure attention model for computer vision.</td>
+                    <td><strong>ViT Baseline:</strong> The comparison target.</td>
+                </tr>
+                <tr>
+                    <td>[4] 2021</td>
+                    <td><strong>Swin</strong><br>Liu et al.</td>
+                    <td>Hierarchical ViT with shifted windows.</td>
+                    <td><strong>ViT Benchmark:</strong> Represents SOTA accuracy.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Slide 10: Literature Review 2 -->
+<div class="slide-container" id="slide10">
+    <div class="content-layer">
+        <h2 class="slide-title">Literature Review: The SSM Breakthrough <span class="page-num">10</span></h2>
+        <p style="margin-bottom: 20px;">The emergence of Linear-Time Global Modeling (2023-2024).</p>
+        <table class="styled-table">
+            <thead>
+                <tr>
+                    <th width="15%">Ref</th>
+                    <th width="20%">Model</th>
+                    <th width="35%">Key Contribution</th>
+                    <th width="30%">Relevance to Thesis</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>[1] 2023</td>
+                    <td><strong>Mamba</strong><br>Gu & Dao</td>
+                    <td>Selective SSM with linear complexity.</td>
+                    <td><strong>Core Theory:</strong> 5x faster inference than ViTs.</td>
+                </tr>
+                <tr>
+                    <td>[2] 2024</td>
+                    <td><strong>Vision Mamba</strong><br>Zhu et al.</td>
+                    <td>Bidirectional Mamba blocks for vision.</td>
+                    <td><strong>Primary Model:</strong> The base for our H-ViM.</td>
+                </tr>
+                <tr>
+                    <td>[7] 2024</td>
+                    <td><strong>Vim-UNeXt</strong><br>Ma et al.</td>
+                    <td>ViM backbone for medical segmentation.</td>
+                    <td><strong>Validation:</strong> Proves versatility for dense tasks.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Slide 11: Proposed Methodology (Pipeline) -->
+<div class="slide-container" id="slide11">
+    <div class="content-layer">
+        <h2 class="slide-title">Proposed Work: Methodology <span class="page-num">11</span></h2>
+        <div class="visual-box" style="max-height: 280px; margin-bottom: 30px;">
+            <!-- SVG Pipeline -->
+            <svg viewBox="0 0 800 200" xmlns="http://www.w3.org/2000/svg">
+                <!-- Input -->
+                <rect x="10" y="50" width="80" height="80" fill="#1e293b" stroke="#cbd5e1"/>
+                <text x="50" y="95" text-anchor="middle" fill="#fff" font-size="12">Input Image</text>
+                
+                <!-- Preproc -->
+                <path d="M 90 90 L 130 90" stroke="#a855f7" stroke-width="2" marker-end="url(#arrow)"/>
+                <rect x="130" y="60" width="120" height="60" rx="5" fill="#1e293b" stroke="#a855f7"/>
+                <text x="190" y="95" text-anchor="middle" fill="#fff" font-size="12">Preprocessing</text>
+                
+                <!-- Backbone -->
+                <path d="M 250 90 L 290 90" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)"/>
+                <rect x="290" y="40" width="160" height="100" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-width="3"/>
+                <text x="370" y="95" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">Model Backbone</text>
+                <text x="370" y="115" text-anchor="middle" fill="#94a3b8" font-size="10">(DenseNet / Swin / H-ViM)</text>
+                
+                <!-- Head -->
+                <path d="M 450 90 L 490 90" stroke="#22c55e" stroke-width="2" marker-end="url(#arrow)"/>
+                <rect x="490" y="60" width="120" height="60" rx="5" fill="#1e293b" stroke="#22c55e"/>
+                <text x="550" y="85" text-anchor="middle" fill="#fff" font-size="12">GAP + Dense</text>
+                <text x="550" y="105" text-anchor="middle" fill="#fff" font-size="12">(Classification)</text>
+                
+                <!-- Output -->
+                <path d="M 610 90 L 650 90" stroke="#cbd5e1" stroke-width="2" marker-end="url(#arrow)"/>
+                <rect x="650" y="50" width="100" height="80" fill="#1e293b" stroke="#cbd5e1"/>
+                <text x="700" y="95" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="bold">Emotion</text>
+            </svg>
+        </div>
+        
+        <div class="grid-3">
+            <div class="card">
+                <h4>1. Backbones</h4>
+                <ul>
+                    <li><strong>CNN:</strong> DenseNet-121</li>
+                    <li><strong>ViT:</strong> Swin-Tiny</li>
+                    <li><strong>Proposed:</strong> H-ViM</li>
+                </ul>
+            </div>
+            <div class="card">
+                <h4>2. Head</h4>
+                <ul>
+                    <li>Global Avg Pooling</li>
+                    <li>Batch Norm + Dropout</li>
+                    <li>Softmax (7 Classes)</li>
+                </ul>
+            </div>
+            <div class="card">
+                <h4>3. Targets</h4>
+                <p>Angry, Disgust, Fear, Happy, Sad, Surprise, Neutral</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 12: Proposed H-ViM -->
+<div class="slide-container" id="slide12">
+    <div class="content-layer">
+        <h2 class="slide-title">The Hybrid Vision-Mamba (H-ViM) <span class="page-num">12</span></h2>
+        <div class="grid-2">
+            <div>
+                <h3>The Hypothesis</h3>
+                <p>Standard ViM uses linear patch embeddings which can miss fine edge details. We propose adding a <strong>Convolutional Stem</strong>.</p>
+                
+                <h4>Benefits:</h4>
+                <ul>
+                    <li><strong>CNN Stem:</strong> Extracts rich low-level features (edges/textures).</li>
+                    <li><strong>ViM Body:</strong> Efficiently models global dependencies ($O(N)$).</li>
+                </ul>
+            </div>
+            <div class="visual-box">
+                 <!-- SVG H-ViM Diagram -->
+                 <svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Stem -->
+                    <rect x="50" y="50" width="80" height="200" rx="5" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+                    <text x="90" y="150" text-anchor="middle" fill="#38bdf8" font-size="14" transform="rotate(-90 90 150)">Conv Stem</text>
+                    
+                    <path d="M 130 150 L 170 150" stroke="#cbd5e1" stroke-width="2" marker-end="url(#arrow)"/>
+                    
+                    <!-- Body -->
+                    <rect x="170" y="20" width="120" height="260" rx="5" fill="#1e293b" stroke="#a855f7" stroke-width="2"/>
+                    <text x="230" y="150" text-anchor="middle" fill="#a855f7" font-size="14" transform="rotate(-90 230 150)">Mamba Blocks (x12)</text>
+                    
+                    <path d="M 290 150 L 330 150" stroke="#cbd5e1" stroke-width="2" marker-end="url(#arrow)"/>
+                    
+                    <!-- Head -->
+                    <rect x="330" y="100" width="40" height="100" rx="2" fill="#22c55e"/>
+                    <text x="350" y="150" text-anchor="middle" fill="#1e293b" font-size="10" transform="rotate(-90 350 150)">Head</text>
+                 </svg>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 13: Effectiveness Metrics -->
+<div class="slide-container" id="slide13">
+    <div class="content-layer">
+        <h2 class="slide-title">Performance Metrics: Effectiveness <span class="page-num">13</span></h2>
+        <p>Focusing on classification quality for imbalanced data.</p>
+        <div class="grid-2">
+            <div>
+                <ul>
+                    <li><strong>Accuracy:</strong> Overall correct predictions.</li>
+                    <li><strong>Precision & Recall:</strong> Crucial for specific errors (FP/FN).</li>
+                    <li><strong>F1-Score:</strong> The key metric for imbalanced FER classes.</li>
+                </ul>
+            </div>
+            <div>
+                <div class="formula-box">
+                    $$ \text{Accuracy} = \frac{TP+TN}{TP+TN+FP+FN} $$
+                </div>
+                <div class="formula-box">
+                    $$ \text{F1-Score} = 2 \cdot \frac{\text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}} $$
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 14: Conclusion -->
+<div class="slide-container" id="slide14">
+    <div class="content-layer">
+        <h2 class="slide-title">Conclusion & Future Work <span class="page-num">14</span></h2>
+        <div class="grid-2">
+            <div class="card">
+                <h3>Conclusion</h3>
+                <p>This thesis rigorously tests the H-ViM's ability to solve the <strong>Performance vs. Efficiency</strong> trade-off.</p>
+                <p>Success will establish H-ViM as a highly efficient, deployable backbone for next-generation FER systems on edge devices.</p>
+            </div>
+            <div class="card">
+                <h3>Future Work</h3>
+                <ul>
+                    <li><strong>Model Compression:</strong> Pruning/Quantization for microcontrollers.</li>
+                    <li><strong>Spatiotemporal FER:</strong> Extending to video using Temporal Mamba blocks.</li>
+                    <li><strong>Wild Data:</strong> Testing on AffectNet.</li>
+                </ul>
+            </div>
+        </div>
+        <div style="margin-top: 30px; background: #1e3a8a; padding: 20px; border-radius: 8px; text-align: center;">
+            <strong>Time Plan (2025):</strong> Baseline (Mar) &rarr; Benchmark (May) &rarr; H-ViM (Sep) &rarr; Thesis (Dec)
+        </div>
+    </div>
+</div>
+
+<!-- Slide 15: Thank You -->
+<div class="slide-container" id="slide15">
+    <div class="content-layer flex-col-center" style="align-items: center; text-align: center;">
+        <h1 style="font-size: 80px; margin-bottom: 20px;">Thank You</h1>
+        <p style="font-size: 32px; color: #94a3b8;">Questions & Discussion</p>
+        
+        <div style="margin-top: 80px; font-size: 22px;">
+            <p><strong>Mahmoud Gamal Ahmed Mostafa</strong></p>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>
